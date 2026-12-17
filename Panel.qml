@@ -8,7 +8,7 @@ import qs.Commons as Commons
 import qs.Ui
 
 // Signal Chain: the EasyEffects input (mic) and output (speakers) chains, block by block.
-// https://github.com/daveHylde/omarchy-audio-fx
+// https://github.com/daveHylde/omarchy-signal-chain
 // The chain comes from the loaded input preset's plugins_order; values are read
 // and set live over EasyEffects' local socket ($XDG_RUNTIME_DIR/EasyEffectsServer),
 // one socat connection while the panel is open. Moving, adding and removing blocks
@@ -18,8 +18,17 @@ Panel {
   moduleName: "davehylde.audio-fx"
   ipcTarget: "davehylde.audio-fx"
   // The bar sizes widgets from their implicit size; without this the slot is 0 wide.
-  implicitWidth: button.implicitWidth
+  // On a left/right bar the slot is the bar's thickness wide and an icon slot tall.
+  implicitWidth: vertical ? barSize : button.implicitWidth
   implicitHeight: button.implicitHeight
+
+  // Bar geometry, as BarWidget exposes it (Panel does not extend BarWidget).
+  // fixedEdge is set by the bar host: "start" (left, or top on a vertical bar),
+  // "end" or "center". The icon has a fixed size, so it only matters for centering.
+  property string fixedEdge: "center"
+  readonly property bool vertical: bar ? bar.vertical : false
+  readonly property int barSize: bar && bar.barSize > 0 ? bar.barSize
+    : (vertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal)
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color background: bar ? bar.background : Commons.Color.background
@@ -404,13 +413,17 @@ Panel {
   // Tiles hold { id, name } snapshots, never PwNodes: a delegate holding a node
   // PipeWire has removed can take the shell down. Each tile looks its node up.
   readonly property var mprisPlayers: Mpris.players ? Mpris.players.values : []
-  readonly property var mediaService: bar && bar.shell && typeof bar.shell.firstPartyServiceFor === "function"
-    ? bar.shell.firstPartyServiceFor("omarchy.media") : null
+  // The playing MPRIS player, read straight from Quickshell's Mpris service:
+  // third-party plugins may not look up Omarchy's own media service. The last
+  // player seen playing wins while several play at once, so the accent stays put.
+  property var lastPlayingPlayer: null
   readonly property var activePlayer: {
-    if (mediaService && mediaService.activePlayer) return mediaService.activePlayer
-    for (var i = 0; i < mprisPlayers.length; i++) if (mprisPlayers[i].isPlaying) return mprisPlayers[i]
-    return null
+    var playing = []
+    for (var i = 0; i < mprisPlayers.length; i++) if (mprisPlayers[i] && mprisPlayers[i].isPlaying) playing.push(mprisPlayers[i])
+    if (playing.length === 0) return null
+    return playing.indexOf(lastPlayingPlayer) !== -1 ? lastPlayingPlayer : playing[playing.length - 1]
   }
+  onActivePlayerChanged: if (activePlayer) lastPlayingPlayer = activePlayer
   function prop(n, k) { return n && n.properties ? String(n.properties[k] || "") : "" }
   readonly property var liveStreams: {
     var nodes = Pipewire.nodes ? Pipewire.nodes.values : [], out = [], names = []
@@ -1071,7 +1084,8 @@ Panel {
     Timer { id: idleHold; interval: 1500; onTriggered: { spectrumIcon.idle = true; spectrumIcon.settle() } }
     Timer { id: settleTimer; interval: Style.duration(200) + 20; onTriggered: spectrumIcon.settling = false }
     width: root.meterBands * (barW + gap) - gap
-    height: Math.round(Style.bar.iconSize * 1.1)
+    // Clamped to the slot so a short icon slot on a left/right bar never clips it.
+    height: Math.min(Math.round(Style.bar.iconSize * 1.1), Math.max(4, Math.floor(button.height) - 2))
     x: Math.round((button.width - width) / 2)
     y: Math.round((button.height - height) / 2)
     scale: button.pressScale

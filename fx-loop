@@ -12,7 +12,7 @@
 # While looping the mic is unplugged from the chain, so apps listening to
 # "Easy Effects Source" hear the loop instead of you.
 #
-# Part of the Signal Chain omarchy plugin: https://github.com/daveHylde/omarchy-audio-fx
+# Part of the Signal Chain omarchy plugin: https://github.com/daveHylde/omarchy-signal-chain
 set -eu
 
 for bin in pw-link pw-record pw-play pactl; do

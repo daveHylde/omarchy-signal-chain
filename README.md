@@ -107,7 +107,7 @@ Start EasyEffects hidden at login, e.g. in your Hyprland autostart:
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/daveHylde/omarchy-audio-fx.git --enable
+omarchy plugin add https://github.com/daveHylde/omarchy-signal-chain.git --enable
 ```
 
 The widget lands in the right side of the bar. Update with
